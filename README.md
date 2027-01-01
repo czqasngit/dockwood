@@ -42,43 +42,6 @@ The app and its command line tool are still called `AIScreen` / `aiscreen`, the 
 - Visits: an old oak door in a stone arch rises from the ground, they knock, walk in, close it behind them and step out of another one on top of a window (debug render: `AIScreen --door out.png`). Up to five are away at a time, and a new window soon gets a visitor. They ride along when a window is dragged, and float back to the Dock on a parachute when it closes. Behind another window they are simply hidden and show up again when you switch back. Maximized windows have no room above them and are skipped
 - Snow worker: comes by every few minutes to clear the Dock when the snow is deep, or call one under `Play`
 
-## Debug renders
-
-These write images or print numbers and then quit. `AIScreen` stands for `build/AIScreen.app/Contents/MacOS/AIScreen`.
-
-- Debug storyboards: `AIScreen --play fight|build|shake|five|hug|bow|fetch|pet|petcat|tease|ok|fail|worker out.png`
-- Debug 3D flakes and snow depth: `AIScreen --flakes out.png` (also writes `out.png.sky.png`)
-- Debug motion and visits: `AIScreen --motion out.png`, `--landing out.png`, `--visit out.png`, `--stress` (numbers only), `-printMenu YES`
-- Debug character sheet: `build/AIScreen.app/Contents/MacOS/AIScreen --sheet out.png`
-
-## Source files
-
-| File | Purpose |
-|---|---|
-| `WeatherScene.swift` | Full-screen rain and snow particles (SpriteKit) |
-| `Ambience.swift` / `Foliage.swift` | Thunderstorm, fog, sunshine, starry night; leaves and petals |
-| `Flake3D.swift` / `Snowflake.swift` | Solid, tumbling snow crystals |
-| `DockSurface.swift` | Snow, water and droplets along the top of the Dock |
-| `Elf.swift` | Character behaviour, skeleton and spring physics |
-| `ElfRenderer.swift` | Vector drawing of the characters |
-| `Look.swift` / `Critters.swift` / `MoreCritters.swift` | Colours and parts specific to each character |
-| `Pet.swift` | Puppy and kitten behaviour, skeleton and drawing |
-| `Director.swift` | Group choreography: greetings, snowball fights, snowmen, pets, celebrations |
-| `SnowProps.swift` | Snowballs, snowman, rain cloud |
-| `Fireworks.swift` | Fireworks and countdown banners |
-| `FullScreen.swift` | Full-screen space detection |
-| `WindowLedges.swift` | Snow, water and leaves on window tops (reads window positions only) |
-| `Visits.swift` / `Door.swift` | Travelling between the Dock and windows, falling, chatting; the oak door |
-| `Meadow.swift` / `Hatchling.swift` | Growing plants; egg and chick |
-| `Grove.swift` / `TreeArt.swift` | Trees: planting, swaying, changing with the season; drawing them |
-| `WeatherCycle.swift` | Automatic weather changes |
-| `Moves.swift` / `Society.swift` | Weather moves, mishaps and habits; reactions to each other |
-| `Wardrobe.swift` | Clothes and accessories for each weather |
-| `Parachute.swift` | The parachute they come down on when a window closes |
-| `LockScreen.swift` | Showing windows above the lock screen |
-| `DockLocator.swift` | Finding the Dock |
-| `AppController.swift` | Windows, menu, hotkey, power saving |
-
 ## License
 
 [MIT](LICENSE)

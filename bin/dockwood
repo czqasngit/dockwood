@@ -1,11 +1,11 @@
 #!/bin/bash
-# aiscreen run <command...>   run a command, then have the desktop friends celebrate or comfort you (exit code is passed through)
-# aiscreen ok|fail|fireworks [text]
-APP="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/build/AIScreen.app/Contents/MacOS/AIScreen"
+# dockwood run <command...>   run a command, then have the desktop friends celebrate or comfort you (exit code is passed through)
+# dockwood ok|fail|fireworks [text]
+APP="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/build/Dockwood.app/Contents/MacOS/Dockwood"
 case "${1:-}" in
   run)
     shift
-    [ $# -gt 0 ] || { echo "Usage: aiscreen run <command...>" >&2; exit 2; }
+    [ $# -gt 0 ] || { echo "Usage: dockwood run <command...>" >&2; exit 2; }
     SECONDS=0
     "$@"; code=$?
     label="$(basename "$1")${2:+ $2}"

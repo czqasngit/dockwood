@@ -17,29 +17,27 @@ Requires macOS 14 or later and the Swift toolchain (Xcode or the Command Line To
 
 ```sh
 ./build.sh
-open build/AIScreen.app
+open build/Dockwood.app
 ```
-
-The app and its command line tool are still called `AIScreen` / `aiscreen`, the project's working name.
 
 ## Using it
 
 - Cloud icon in the menu bar: `Weather`, `Characters`, `Surprise Me`, `Play` (only what is possible right now) and `Settings`
 - `⌃⌥⌘H`: hide or show everything
-- Celebrate or be comforted when a build or test finishes: `bin/aiscreen run make test` (exit code is passed through), or `bin/aiscreen ok|fail|fireworks [text]`
+- Celebrate or be comforted when a build or test finishes: `bin/dockwood run make test` (exit code is passed through), or `bin/dockwood ok|fail|fireworks [text]`
 - New Year countdown: starts by itself at 23:59:50 on 31 December
 - Lock screen: turn on `Show on Lock Screen` under `Settings` (off by default; uses undocumented macOS interfaces)
 
 ## What happens there
 
-- Weather: spring, snow, rain, thunderstorm, windy autumn, cherry blossom, fog, sunny, starry night (debug render: `AIScreen --weather out.png`)
-- Weather changes by itself every 5 minutes; pick another interval or `Never` under `Weather > Change Automatically`. Only visible time counts, a manual choice restarts the wait, `None` stays none (check: `AIScreen --cycle`)
-- Spring: snow melts, sprouts turn into grass, flowers and trailing vines on the Dock and on windows, faded flowers make room for new ones, chicks hatch, bees and swallows drop by, and the characters water, smell and blow dandelions (debug render: `AIScreen --spring out.png`)
-- Trees: oaks, birches, cherries, willows, firs and shrubs of all sizes stand on the Dock behind the characters, and small ones on windows. They keep their place and branches while the seasons change their leaves: spring buds, blossom, apples in the sun, red and gold in autumn with falling leaves, bare and snow-covered in winter, fireflies at night. They turn see-through under the pointer. `Settings > Trees`: none, a few or many (debug render: `AIScreen --trees out.png`, also writes `out.png.kinds.png`)
+- Weather: spring, snow, rain, thunderstorm, windy autumn, cherry blossom, fog, sunny, starry night (debug render: `Dockwood --weather out.png`)
+- Weather changes by itself every 5 minutes; pick another interval or `Never` under `Weather > Change Automatically`. Only visible time counts, a manual choice restarts the wait, `None` stays none (check: `Dockwood --cycle`)
+- Spring: snow melts, sprouts turn into grass, flowers and trailing vines on the Dock and on windows, faded flowers make room for new ones, chicks hatch, bees and swallows drop by, and the characters water, smell and blow dandelions (debug render: `Dockwood --spring out.png`)
+- Trees: oaks, birches, cherries, willows, firs and shrubs of all sizes stand on the Dock behind the characters, and small ones on windows. They keep their place and branches while the seasons change their leaves: spring buds, blossom, apples in the sun, red and gold in autumn with falling leaves, bare and snow-covered in winter, fireflies at night. They turn see-through under the pointer. `Settings > Trees`: none, a few or many (debug render: `Dockwood --trees out.png`, also writes `out.png.kinds.png`)
 - Weather on windows: snow, water and leaves gather on window tops and follow them; can be turned off under `Settings`
 - Dressed for the weather: raincoats and rubber boots, puffer jackets and mittens, striped shirts and sunglasses, pajamas under the stars, a blossom behind the ear, lanterns in the fog
 - Human habits: they slip in the rain and on snow, trip in the fog, get helped up, shiver, sneeze, wipe off sweat, get out of breath, yawn, fold their arms and look over when something happens (`Play > React to the Weather`)
-- Visits: an old oak door in a stone arch rises from the ground, they knock, walk in, close it behind them and step out of another one on top of a window (debug render: `AIScreen --door out.png`). Up to five are away at a time, and a new window soon gets a visitor. They ride along when a window is dragged, and float back to the Dock on a parachute when it closes. Behind another window they are simply hidden and show up again when you switch back. Maximized windows have no room above them and are skipped
+- Visits: an old oak door in a stone arch rises from the ground, they knock, walk in, close it behind them and step out of another one on top of a window (debug render: `Dockwood --door out.png`). Up to five are away at a time, and a new window soon gets a visitor. They ride along when a window is dragged, and float back to the Dock on a parachute when it closes. Behind another window they are simply hidden and show up again when you switch back. Maximized windows have no room above them and are skipped
 - Snow worker: comes by every few minutes to clear the Dock when the snow is deep, or call one under `Play`
 
 ## License

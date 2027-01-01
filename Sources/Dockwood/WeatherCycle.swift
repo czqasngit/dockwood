@@ -26,7 +26,7 @@ struct WeatherCycle {
         return current
     }
 
-    /// Debug: AIScreen --cycle
+    /// Debug: Dockwood --cycle
     static func check() -> Bool {
         var ok = true
         func expect(_ what: String, _ v: Bool) { print(v ? "ok  " : "FAIL", what); ok = ok && v }

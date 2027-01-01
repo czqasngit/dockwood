@@ -167,7 +167,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func apply() {
         let weather = Settings.weather
         scene.weather = weather
-        status?.button?.image = NSImage(systemSymbolName: weather.symbol, accessibilityDescription: "AIScreen")
+        status?.button?.image = NSImage(systemSymbolName: weather.symbol, accessibilityDescription: "Dockwood")
         scene.density = Settings.density
         surface.depth = Settings.snowDepth.scale
         surface.trees = Settings.trees; windowLedges.trees = Settings.trees
@@ -269,7 +269,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         relocateOnLockScreen(f)
         updateRunning()
         frames = 0
-        NSLog("AIScreen lock: shown, windows %@", lockWindows.map(\.windowNumber).description)
+        NSLog("Dockwood lock: shown, windows %@", lockWindows.map(\.windowNumber).description)
     }
 
     /// There is no Dock here: snow and characters use the bottom edge of the screen
@@ -281,7 +281,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func screenUnlocked() {
         locked = false
         guard !lockWindows.isEmpty else { return }
-        NSLog("AIScreen lock: restored after %d frames", frames)
+        NSLog("Dockwood lock: restored after %d frames", frames)
         for (old, w) in zip(lockWindows, [weatherWindow!, stageWindow!]) {
             let view = old.contentView!
             old.contentView = NSView()
@@ -339,9 +339,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateRunning()
     }
 
-    // MARK: Command-line events (aiscreen ok / fail / fireworks)
+    // MARK: Command-line events (dockwood ok / fail / fireworks)
 
-    static let eventName = Notification.Name("local.aiscreen.event")
+    static let eventName = Notification.Name("local.dockwood.event")
     private var pending: (kind: String, text: String, at: Date)?
 
     @objc private func received(_ n: Notification) {
@@ -367,7 +367,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func buildMenu() {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        status.button?.image = NSImage(systemSymbolName: Settings.weather.symbol, accessibilityDescription: "AIScreen")
+        status.button?.image = NSImage(systemSymbolName: Settings.weather.symbol, accessibilityDescription: "Dockwood")
         let m = NSMenu()
         m.delegate = self
         status.menu = m

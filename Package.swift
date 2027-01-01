@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "AIScreen",
+    name: "Dockwood",
     platforms: [.macOS(.v14)],
-    targets: [.executableTarget(name: "AIScreen", path: "Sources/AIScreen")]
+    targets: [.executableTarget(name: "Dockwood", path: "Sources/Dockwood")]
 )

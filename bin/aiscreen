@@ -1,0 +1,16 @@
+#!/bin/bash
+# aiscreen run <command...>   run a command, then have the desktop friends celebrate or comfort you (exit code is passed through)
+# aiscreen ok|fail|fireworks [text]
+APP="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/build/AIScreen.app/Contents/MacOS/AIScreen"
+case "${1:-}" in
+  run)
+    shift
+    [ $# -gt 0 ] || { echo "Usage: aiscreen run <command...>" >&2; exit 2; }
+    SECONDS=0
+    "$@"; code=$?
+    label="$(basename "$1")${2:+ $2}"
+    if [ $code -eq 0 ]; then "$APP" --notify ok "$label · ${SECONDS}s"; else "$APP" --notify fail "$label · it's okay, try again"; fi
+    exit $code ;;
+  ok|fail|fireworks) "$APP" --notify "$@" ;;
+  *) sed -n '2,3p' "$0"; exit 2 ;;
+esac

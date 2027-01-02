@@ -4,7 +4,7 @@
 
 Dockwood turns the edge of your screen into a small living world. Snow piles up on the Dock and on your windows, rain runs off in droplets, and trees blossom, turn gold and stand bare as the seasons change.
 
-Nine little characters make their home there. They greet each other, throw snowballs, build snowmen, look after their puppy and kitten, and knock on an old oak door to visit your windows. Close a window and they float back down on parachutes.
+Nineteen little characters, the whole Chinese zodiac among them, take turns living there. They greet each other, throw snowballs, build snowmen, look after their puppy and kitten, and float up to your windows on balloons. Close a window and they float back down on parachutes.
 
 - **Stays out of your way**: every click passes straight through, and it pauses in full screen
 - **Nine kinds of weather**: spring, snow, rain, thunderstorm, autumn wind, cherry blossom, fog, sunshine and starry night
@@ -34,10 +34,11 @@ open build/Dockwood.app
 - Weather changes by itself every 5 minutes; pick another interval or `Never` under `Weather > Change Automatically`. Only visible time counts, a manual choice restarts the wait, `None` stays none (check: `Dockwood --cycle`)
 - Spring: snow melts, sprouts turn into grass, flowers and trailing vines on the Dock and on windows, faded flowers make room for new ones, chicks hatch, bees and swallows drop by, and the characters water, smell and blow dandelions (debug render: `Dockwood --spring out.png`)
 - Trees: oaks, birches, cherries, willows, firs and shrubs of all sizes stand on the Dock behind the characters, and small ones on windows. They keep their place and branches while the seasons change their leaves: spring buds, blossom, apples in the sun, red and gold in autumn with falling leaves, bare and snow-covered in winter, fireflies at night. They turn see-through under the pointer. `Settings > Trees`: none, a few or many (debug render: `Dockwood --trees out.png`, also writes `out.png.kinds.png`)
+- Characters: seven forest friends and the twelve animals of the zodiac. A few are here at a time and take turns, arriving and leaving on balloons. `Characters` sets how many (automatic, 1 to 12 or everyone) and who may come
 - Weather on windows: snow, water and leaves gather on window tops and follow them; can be turned off under `Settings`
 - Dressed for the weather: raincoats and rubber boots, puffer jackets and mittens, striped shirts and sunglasses, pajamas under the stars, a blossom behind the ear, lanterns in the fog
 - Human habits: they slip in the rain and on snow, trip in the fog, get helped up, shiver, sneeze, wipe off sweat, get out of breath, yawn, fold their arms and look over when something happens (`Play > React to the Weather`)
-- Visits: an old oak door in a stone arch rises from the ground, they knock, walk in, close it behind them and step out of another one on top of a window (debug render: `Dockwood --door out.png`). Up to five are away at a time, and a new window soon gets a visitor. They ride along when a window is dragged, and float back to the Dock on a parachute when it closes. Behind another window they are simply hidden and show up again when you switch back. Maximized windows have no room above them and are skipped
+- Visits: they blow up a bunch of balloons, float over to a window top and let go; the baby dragon flies by itself (debug render: `Dockwood --flight out.png`). Up to six are away at a time, and a new window soon gets a visitor. They ride along when a window is dragged, and float back to the Dock on a parachute when it closes. Behind another window they are simply hidden and show up again when you switch back. Maximized windows have no room above them and are skipped
 - Snow worker: comes by every few minutes to clear the Dock when the snow is deep, or call one under `Play`
 
 ## License

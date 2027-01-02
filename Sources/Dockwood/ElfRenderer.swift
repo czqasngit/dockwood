@@ -112,15 +112,15 @@ final class ElfRenderer {
         case .bear: puffTail(e, 3.8); bearEars(e)
         case .deer: puffTail(e, 3.6); deerHead(e)
         case .dragon: dragonBack(e); dragonHorns(e)
-        default: break
+        default: zodiacTail(e); zodiacEars(e)
         }
         if kind.isElfin { backHair(e) }
         if !raised[far] { arm(e, far, facing) }
-        if !grounded { leg(e, far, facing); leg(e, near, facing) }
+        if kind == .snake, !grounded { coils(e) } else if !grounded { leg(e, far, facing); leg(e, near, facing) }
         if pose.scarf > 0.02 { scarfTail(e) }
         if kind == .penguin || kind == .dragon { penguinBody(e) } else { body(e) }
         coat(e)
-        if grounded { leg(e, far, facing); leg(e, near, facing) }
+        if kind == .snake, grounded { coils(e) } else if grounded { leg(e, far, facing); leg(e, near, facing) }
         if pose.scarf > 0.02 { scarfWrap(e) }
         if kind == .deer { bell(e) }
         if !raised[near] { arm(e, near, facing) }
@@ -135,6 +135,7 @@ final class ElfRenderer {
         case .deer: deerFace(e)
         case .dragon: dragonFace(e)
         case .elf, .frost, .mushroom, .worker: break
+        default: zodiacFace(e)
         }
         face(e)
         if elfEars { fringe(e); ear(e, near) }
@@ -144,7 +145,7 @@ final class ElfRenderer {
         case .penguin: beanie(e)
         case .mushroom: mushroomCap(e)
         case .worker: hardHat(e)
-        case .fox, .bunny, .bear, .deer, .dragon: break
+        default: break
         }
         if e.snowed > 0.01 { stuckSnow(e) }
         sunglasses(e); blossom(e); wreath(e)
@@ -375,7 +376,7 @@ final class ElfRenderer {
             stroke(b, C.brow, 0.9)
         }
 
-        if C.species == .penguin { return beak(e) }
+        if C.species == .penguin || C.species == .rooster { return beak(e) }
         let nose = on(0.02, -6.6) + Vec(x: y * 0.8, y: 0)
         if C.species == .deer {
             glow(nose, 6.5, rgb(0xFF5A4A, 0.4))
@@ -388,8 +389,8 @@ final class ElfRenderer {
             for s in [-1.0, 1.0] { dot(nose + Vec(x: s * 2, y: 0.4), 0.7, 0.6, rgb(0x12594F, 0.7)) }
         } else if C.species == .fox {
             dot(nose, 2.1, 1.5, rgb(0x3C211A)); dot(nose + Vec(x: -0.5, y: 0.5), 0.6, 0.4, rgb(0xFFFFFF, 0.7))
-        } else { dot(nose, 0.95, 0.7, rgb(0xEE9A80, 0.85)) }
-        let m = on(0, -9.6), mw = 2.5 * max(0.7, cos(e.faceTheta * 0.62))
+        } else if !zodiacNose(e, nose) { dot(nose, 0.95, 0.7, rgb(0xEE9A80, 0.85)) }
+        let m = on(0, C.species == .pig ? -11.8 : -9.6), mw = 2.5 * max(0.7, cos(e.faceTheta * 0.62))
         let q = CGMutablePath()
         q.move(to: (m + Vec(x: -mw, y: 0.4)).cg)
         if p.mouth > 0.15 {

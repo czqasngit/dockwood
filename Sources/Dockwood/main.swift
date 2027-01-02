@@ -24,10 +24,10 @@ if CommandLine.arguments.contains("--bench") { PoseSheet.bench(CommandLine.argum
 // Debug: Dockwood --cycle checks the automatic weather changes
 if CommandLine.arguments.contains("--cycle") { exit(WeatherCycle.check() ? 0 : 1) }
 
-// Debug: Dockwood --door out.png renders a trip through a door step by step
-if let i = CommandLine.arguments.firstIndex(of: "--door"), CommandLine.arguments.count > i + 1 {
+// Debug: Dockwood --flight out.png renders a trip by balloon step by step
+if let i = CommandLine.arguments.firstIndex(of: "--flight"), CommandLine.arguments.count > i + 1 {
     _ = NSApplication.shared
-    PoseSheet.writeDoor(to: CommandLine.arguments[i + 1])
+    PoseSheet.writeFlight(to: CommandLine.arguments[i + 1])
     exit(0)
 }
 
@@ -97,8 +97,8 @@ if let i = CommandLine.arguments.firstIndex(of: "--motion"), CommandLine.argumen
     exit(0)
 }
 
-// Debug: Dockwood --stress checks window following and visits under rough conditions
-if CommandLine.arguments.contains("--stress") { PoseSheet.stress(); exit(0) }
+// Debug: Dockwood --stress [crowd] checks window following and visits under rough conditions, with everybody or taking turns
+if CommandLine.arguments.contains("--stress") { PoseSheet.stress(crowd: CommandLine.arguments.contains("crowd")); exit(0) }
 
 // Debug: Dockwood --switch checks that characters stay on windows while others come to the front
 if CommandLine.arguments.contains("--switch") { PoseSheet.switching(); exit(0) }

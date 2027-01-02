@@ -368,7 +368,7 @@ enum PoseSheet {
         try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    /// A visit from door to door, a ride on a dragged window, and the way back down when the window closes.
+    /// A visit on balloons, a ride on a dragged window, and the way back down when the window closes.
     /// Each entry of the storyboard shows the same desk; the window positions come from a script.
     static func writeVisit(to path: String) {
         let w = 900.0, h = 560.0, cols = 3, rows = 6
@@ -398,13 +398,13 @@ enum PoseSheet {
         }
         run(60)
         for e in d.home { if e.species == .frost || e.species == .penguin { d.travel(e, to: e.species == .frost ? 1 : 2) } }
-        run(0.5); shot("rising"); run(2.0); shot("knocking"); run(1.1); shot("open"); run(1.5); shot("inside"); run(2.3); shot("arriving"); run(14); shot("settled")
+        run(1.3); shot("filling balloons"); run(1.2); shot("taking off"); run(1.2); shot("flying"); run(1.2); shot("almost there"); run(0.9); shot("arriving"); run(14); shot("settled")
         func drag(_ vx: Double, _ vy: Double) -> (Double) -> Void { { dt in list[0] = WindowFrame(id: 1, rect: list[0].rect.offsetBy(dx: vx * dt, dy: vy * dt)) } }
         run(0.35, move: drag(240, 160)); shot("window dragged"); run(0.3, move: drag(-260, 0)); shot("and back"); run(1.5); shot("at rest")
         list.insert(WindowFrame(id: 3, rect: CGRect(x: 60, y: 120, width: 520, height: 330)), at: 0); run(0.5); shot("another window in front"); run(3)
         list.swapAt(0, 1); run(0.5); shot("switched back"); list.removeAll { $0.id == 3 }; run(0.2)
         list.removeAll { $0.id == 1 }; run(0.3); shot("closed"); run(0.45); shot("falling"); run(0.9); shot("landing"); run(1); shot("landed")
-        d.callHome(); run(4.5); shot("called home"); run(9); shot("home")
+        d.callHome(); run(3.6); shot("called home"); run(9); shot("home")
         try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
@@ -412,28 +412,29 @@ enum PoseSheet {
     /// render(in:) draws sublayers in array order; the screen goes by zPosition
     private static func inOrder(_ l: CALayer) { l.sublayers = l.sublayers?.enumerated().sorted { ($0.element.zPosition, $0.offset) < ($1.element.zPosition, $1.offset) }.map(\.element) }
 
-    /// Close-up of one trip through a door, in several weathers
-    static func writeDoor(to path: String) {
-        let w = 300.0, h = 150.0, z = 2.0, times = [0.4, 0.5, 0.8, 0.6, 0.5, 0.5, 0.5, 0.5, 0.35, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], looks: [Weather] = [.snow, .spring, .wind], cols = 4, rows = 4
-        let c = CGContext(data: nil, width: Int(w * z) * cols, height: Int(h * z) * rows * looks.count, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        for (q, weather) in looks.enumerated() {
-            let g = Ground(minX: 20, maxX: 280, y: 30, isDock: true), s = DockSurface(), d = Director(scale: 2), l = WindowLedges(scale: 2)
+    /// Close-up of one trip by balloon, in several weathers
+    static func writeFlight(to path: String) {
+        let w = 300.0, h = 330.0, z = 2.0, times = [0.5, 0.9, 0.7, 0.7, 0.7, 0.8, 0.7, 0.9], looks: [(Weather, Species)] = [(.snow, .elf), (.rain, .rooster), (.wind, .snake), (.spring, .dragon)]
+        let c = CGContext(data: nil, width: Int(w * z) * times.count, height: Int(h * z) * looks.count, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        for (q, look) in looks.enumerated() {
+            let (weather, who) = look, g = Ground(minX: 10, maxX: 290, y: 24, isDock: true), s = DockSurface(), d = Director(scale: 2), l = WindowLedges(scale: 2), win = CGRect(x: 60, y: 40, width: 230, height: 130)
             s.setGround(g); d.setGround(g); s.layer.zPosition = 10; d.layer.addSublayer(s.layer); d.ceiling = 2000; d.snowHeight = { s.snowHeight(at: $0) }; d.visiting = false; d.workerVisits = false
-            d.setCast([[.elf, .frost, .bunny, .mushroom][q]]); d.setPets([.dog, .cat]); d.weather = weather
-            func run(_ secs: Double) { for _ in 0..<Int(secs * 60) { s.update(dt: 1 / 60, weather: weather, density: .medium); l.update(dt: 1 / 60, windows: [WindowFrame(id: 1, rect: CGRect(x: 0, y: 280, width: 300, height: 120))], elapsed: 1 / 60, width: 1200, floor: 0, weather: .none, density: .light, depth: 1); d.setLedges(l.ledges); d.update(dt: 1 / 60, cursor: nil) } }
-            run(40); d.travel(d.actors[0].elf, to: 1)
+            d.setCast([who]); d.setPets([.dog, .cat]); d.weather = weather
+            func run(_ secs: Double) { for _ in 0..<Int(secs * 60) { s.update(dt: 1 / 60, weather: weather, density: .medium); l.update(dt: 1 / 60, windows: [WindowFrame(id: 1, rect: win)], elapsed: 1 / 60, width: 1200, floor: 0, weather: .none, density: .light, depth: 1); d.setLedges(l.ledges); d.update(dt: 1 / 60, cursor: nil) } }
+            run(20); d.actors[0].elf.perform(.idle); d.travel(d.actors[0].elf, to: 1)
             for (i, t) in times.enumerated() {
-                run(t); let up = d.actors[0].elf.perch == 1
-                c.saveGState(); c.scaleBy(x: z, y: z); c.translateBy(x: Double(i % cols) * w, y: Double(rows * looks.count - 1 - q * rows - i / cols) * h); c.clip(to: CGRect(x: 0, y: 0, width: w - 2, height: h - 2))
-                c.setFillColor(up ? CGColor(red: 0.55, green: 0.66, blue: 0.74, alpha: 1) : CGColor(red: 0.42, green: 0.55, blue: 0.55, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
-                if up { c.translateBy(x: 0, y: -370); c.setFillColor(CGColor(gray: 0.95, alpha: 1)); c.fill(CGRect(x: 0, y: 300, width: 300, height: 100)) }
+                run(t)
+                c.saveGState(); c.scaleBy(x: z, y: z); c.translateBy(x: Double(i) * w, y: Double(looks.count - 1 - q) * h); c.clip(to: CGRect(x: 0, y: 0, width: w - 2, height: h - 2))
+                c.setFillColor(CGColor(red: 0.42, green: 0.55, blue: 0.6, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                let top = l.ledges[0].y; c.setFillColor(CGColor(gray: 0.95, alpha: 1)); c.fill(CGRect(x: 60, y: 40, width: 230, height: top - 40))
                 inOrder(d.layer); d.layer.render(in: c); c.restoreGState()
             }
         }
         try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    static func stress(minutes: Double = 15) {
+    static func stress(minutes: Double = 15, crowd: Bool = false) {
+        var here: [Int: Int] = [:], seen: Set<Species> = []
         for (name, fps, lead) in [("30 fps, no prediction", 30.0, 0.0), ("60 fps, no prediction", 60, 0), ("60 fps, predicted", 60, 1.0 / 60)] {
             let l = WindowLedges(scale: 1); l.lead = lead
             var worst = 0.0, sum = 0.0, n = 0.0
@@ -449,7 +450,8 @@ enum PoseSheet {
         }
         let g = Ground(minX: 126, maxX: 1582, y: 88, isDock: true), d = Director(scale: 1), l = WindowLedges(scale: 1)
         d.setGround(g); d.ceiling = 1070; d.ledgeSnow = { l.snowHeight(id: $0, x: $1) }; d.weather = .snow
-        d.setCast(Species.residents); d.setPets(PetKind.allCases)
+        d.setPets(PetKind.allCases)
+        if crowd { d.invite(Species.residents, choice: 7) } else { d.setCast(Species.residents); d.setPets(PetKind.allCases) }
         var list: [WindowFrame] = [], next = 1, trips = 0, falls = 0, onWindows = 0.0, stuck: [String: Double] = [:], bad: Set<String> = [], was = Set<String>(), fell = Set<String>(), slips = 0, lying: [String: Double] = [:], helped = 0, helping = false
         let fps = 30.0
         for i in 0..<Int(minutes * 60 * fps) {
@@ -471,13 +473,15 @@ enum PoseSheet {
                 if i % Int(100 * fps) > Int(8 * fps), e.outfit != Outfit(d.weather, e.species) || e.dressed < 0.5 { bad.insert(name + " wears the wrong clothes") }
                 stuck[name] = e.controlled ? stuck[name, default: 0] + 1 / fps : 0
                 if stuck[name]! > 75 { bad.insert(name + " never released") }
-                if a.trip == nil, a.alpha < 1 || a.scale < 1 { bad.insert(name + " half visible") }
+                if a.trip == nil, e.action == .float || e.action == .hold { bad.insert(name + " left hanging") }
                 if !e.x.isFinite || !e.height.isFinite || !e.hip.y.isFinite || e.height > 1400 { bad.insert(name + " out of range") }
                 if e.perch == nil, e.action != .fall, e.height == 0, e.x < e.minX - 1 || e.x > e.maxX + 1 { bad.insert(name + " beside the Dock") }
             }
-            for p in d.pets where p.alpha < 1 && !d.actors.contains(where: { $0.trip?.pet === p }) { bad.insert("\(p.pet.kind) half visible") }
+            for p in d.pets where p.pet.hanging && !p.gone && !d.actors.contains(where: { $0.trip?.pet === p }) { bad.insert("\(p.pet.kind) left hanging") }
+            if crowd { let n = d.actors.filter { $0.trip == nil }.count; here[n, default: 0] += 1; seen.formUnion(d.actors.map(\.elf.species)); if d.actors.count > 9 { bad.insert("too many") } }
         }
-        print("\(Int(minutes)) minutes:", trips, "trips,", falls, "falls off windows,", slips, "slips and trips,", helped, "helped up,", Int(onWindows / minutes / 0.6), "% of the time someone was on a window, doors left:", d.doors.count, "problems:", bad.isEmpty ? "none" : bad.sorted().description)
+        print("\(Int(minutes)) minutes:", trips, "trips,", falls, "falls off windows,", slips, "slips and trips,", helped, "helped up,", Int(onWindows / minutes / 0.6), "% of the time someone was on a window, balloons left:", d.balloons.count, "problems:", bad.isEmpty ? "none" : bad.sorted().description)
+        if crowd { print("choice 7, on the ground at once:", here.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value * 100 / Int(minutes * 60 * fps)) %" }.joined(separator: ", "), "- species seen:", seen.count, "of", Species.residents.count) }
     }
 
     /// Two overlapping windows taking turns in front must not make anyone fall; closing them must
@@ -509,7 +513,7 @@ enum PoseSheet {
             let up = d.actors[0].elf.perch == 1
             falls = 0; list.insert(WindowFrame(id: 2, rect: CGRect(x: 200, y: 180, width: 900, height: 600)), at: 0); run(hiddenFor)
             list.removeAll { $0.id == 1 }; run(1)
-            print(name + ":", up ? "" : "(nobody went up!)", falls, "falls, by door:", d.actors[0].trip != nil, "parachutes:", d.chutes.count, "visible:", d.actors[0].cover < 0.1)
+            print(name + ":", up ? "" : "(nobody went up!)", falls, "falls, by balloon:", d.actors[0].trip != nil, "parachutes:", d.chutes.count, "visible:", d.actors[0].cover < 0.1)
         }
         run(12); print("afterwards: height", d.actors[0].elf.height, "parachutes left:", d.chutes.count)
     }

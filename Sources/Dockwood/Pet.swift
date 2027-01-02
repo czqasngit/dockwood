@@ -67,6 +67,12 @@ final class Pet {
     /// The ground is gone. Cats and dogs alike land on their feet.
     func fall(from h: Double) { goal = nil; controlled = false; hunt = .none; perform(.idle); height = max(h, 0.1); vy = -1; falling = true }
     private(set) var falling = false
+    /// Carried by a balloon
+    private(set) var hanging = false
+    func carried(to x: Double, height h: Double) {
+        if h == 0, hanging { squashV = -2; perform(.idle) }
+        hanging = h > 0; self.x = x; height = h; vx = 0; vy = 0
+    }
 
     func perform(_ a: Action) {
         action = a; actionTime = 0; launched = false

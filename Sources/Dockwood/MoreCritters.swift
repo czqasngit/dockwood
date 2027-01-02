@@ -9,9 +9,9 @@ extension ElfRenderer {
         dot(c, r + 0.7, r + 0.7, C.skinLine); dot(c, r, r, C.skin[0]); glow(c + Vec(x: 1, y: -1.5), r, C.skin[1])
     }
 
-    private func twitch(_ e: Elf, _ i: Int) -> Double { max(0, sin(e.time * 0.9 + Double(i) * 1.7) - 0.95) * sin(e.time * 30) * 26 }
+    func twitch(_ e: Elf, _ i: Int) -> Double { max(0, sin(e.time * 0.9 + Double(i) * 1.7) - 0.95) * sin(e.time * 30) * 26 }
 
-    private func onHead(_ e: Elf, _ paint: () -> Void) {
+    func onHead(_ e: Elf, _ paint: () -> Void) {
         ctx.saveGState()
         ctx.addPath(headPath(e)); ctx.clip()
         paint()

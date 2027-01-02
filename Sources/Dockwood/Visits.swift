@@ -1,17 +1,21 @@
 import AppKit
 
-/// Characters visiting windows: travelling through doors, riding along when a window is dragged,
+/// Characters visiting windows: floating up on balloons, riding along when a window is dragged,
 /// and dropping back onto the Dock when it goes away
 extension Director {
-    /// Walk up to a door, knock, go in, come out of another one
+    /// Blow up some balloons, float over, let go of them
     final class Trip {
-        enum Stage { case approach, knock, step, enter, between, leave, goodbye }
-        var stage = Stage.approach, time = 0.0
-        let to: Int?, from: Door, side: Double
-        var exit: Door?
+        enum Stage { case ready, fly, land }
+        var stage = Stage.ready, time = 0.0
+        /// Window to go to, nil for the Dock
+        var to: Int?
+        /// Floats away and doesn't come back for now
+        var leaving = false
         weak var pet: PetActor?
-        var petInside = false, petOut = false, petTime = 0.0
-        init(to: Int?, from: Door, side: Double, pet: PetActor?) { self.to = to; self.from = from; self.side = side; self.pet = pet }
+        var balloons: Balloons?, petBalloon: Balloons?
+        // Flight: screen positions in elf units. `aim` follows a window that is being moved.
+        var from = Vec(), aim = Vec(), lasts = 3.0, spot = 0.0, chosen = false, speed = Vec()
+        init(to: Int?, pet: PetActor?) { self.to = to; self.pet = pet }
     }
 
     /// On stage and free to act, wherever they are
@@ -65,7 +69,6 @@ extension Director {
             guard dx != 0 || dy != 0 else { continue }
             for a in actors where a.elf.perch == l.id { a.elf.carry(dx, dy) }
             for p in pets where p.perch == l.id { p.pet.carry(dx) }
-            for d in doors where d.perch == l.id { d.x += dx }
             for i in emotes.indices where emotes[i].perch == l.id { emotes[i].x += dx }
         }
         // Keep the ground for a blink when a window vanishes: long enough to notice, and to sit out flickers while switching
@@ -92,7 +95,6 @@ extension Director {
         }
         for a in actors where a.elf.perch != nil {
             let e = a.elf
-            if a.trip?.stage == .between { continue } // on neither side right now
             guard let b = bounds(e.perch, near: e.x), let l = ledge(e.perch) else { drop(a); continue }
             e.minX = b.0; e.maxX = b.1
             e.ride = Vec(x: l.vx / k, y: l.vy / k)
@@ -133,7 +135,7 @@ extension Director {
     }
 
     private func drop(_ p: PetActor) {
-        p.perch = nil; p.scale = 1; p.alpha = 1
+        p.perch = nil
         limit(p.pet)
         p.pet.fall(from: max(0, (p.lastY - footY(min(max(p.pet.x, p.pet.minX), p.pet.maxX))) / k))
         open(Parachute(size: k * 0.62, spread: 9, color: p.pet.kind == .dog ? 2 : 5, scale: scale, grip: { [weak self, weak p] in
@@ -147,13 +149,16 @@ extension Director {
     // MARK: Travelling
 
     /// A free place on a window, or on the Dock for nil
-    private func landing(_ to: Int?) -> Double? {
+    func landing(_ to: Int?) -> Double? {
         var spans = [(ground.minX + 60) / k...(ground.maxX - 60) / k]
         if let to {
             guard let l = ledge(to) else { return nil }
             spans = rooms(l).map { ($0.lowerBound + 45) / k...($0.upperBound - 45) / k }
         }
-        let taken = actors.filter { $0.elf.perch == to }.map(\.elf.x) + doors.filter { $0.perch == to }.map(\.x)
+        let taken = actors.compactMap { a -> Double? in
+            if let t = a.trip, t.chosen { return t.to == to && !t.leaving ? (ledge(to)?.left ?? 0) / k + t.spot : nil } // on the way there
+            return a.elf.perch == to ? a.elf.x : nil
+        }
         let tries = spans.flatMap { s in (0..<12).map { _ in Double.random(in: s) } }
         func room(_ x: Double) -> Double { taken.map { abs($0 - x) }.min() ?? 1000 }
         return tries.first { room($0) > 70 } ?? tries.max { room($0) < room($1) }
@@ -161,130 +166,150 @@ extension Director {
 
     /// How many characters fit on a window
     private func capacity(_ l: Ledge) -> Int { min(3, rooms(l).reduce(0) { $0 + Int(($1.upperBound - $1.lowerBound) / 190) + 1 }) }
-    private func population(_ id: Int) -> Int { actors.filter { a in a.trip.map { $0.to == id } ?? (a.elf.perch == id) }.count }
-    var visitors: Int { actors.filter { a in a.trip.map { $0.to != nil } ?? (a.elf.perch != nil) }.count }
+    private func population(_ id: Int) -> Int { actors.filter { a in a.trip.map { $0.to == id && !$0.leaving } ?? (a.elf.perch == id) }.count }
+    var visitors: Int { actors.filter { a in a.trip.map { $0.to != nil && !$0.leaving } ?? (a.elf.perch != nil) }.count }
     /// Empty windows first
-    private func openWindow(except: Int? = nil) -> Ledge? {
+    func openWindow(except: Int? = nil) -> Ledge? {
         ledges.filter { $0.id != except && population($0.id) < capacity($0) }.shuffled().min { population($0.id) < population($1.id) }
     }
     var canVisit: Bool { openWindow() != nil && !home.isEmpty }
 
     func travel(_ e: Elf, to: Int?) {
         guard let a = actors.first(where: { $0.elf === e }), a.trip == nil, e.perch != to, e.height == 0, !e.isDown else { return }
-        // Far enough away that it doesn't come up under their feet, and where nobody else is standing if possible
-        let others = actors.filter { $0 !== a && $0.elf.perch == e.perch }.map(\.elf.x) + doors.filter { $0.perch == e.perch }.map(\.x)
-        func spot(_ d: Double) -> Double { min(max(e.x + d * 74, e.minX + 42), e.maxX - 42) }
-        func room(_ x: Double) -> Double { min(80, others.map { abs($0 - x) }.min() ?? 80) + min(60, abs(x - e.x)) * 2 }
-        let x = room(spot(1)) + (e.pose.yaw > 0 ? 8 : 0) >= room(spot(-1)) ? spot(1) : spot(-1)
-        let door = Door(at: x, perch: e.perch, style: .random(in: 0..<Door.styles), weather: weather, scale: scale)
-        add(door)
-        let pet = pets.first { owner(of: $0.pet) === e && $0.perch == e.perch && !$0.pet.controlled && $0.pet.height == 0 && abs($0.pet.x - e.x) < 260 }
-        pet?.pet.controlled = true
-        e.controlled = true
-        e.perform(.idle)
-        e.faceTo = door.x
-        a.trip = Trip(to: to, from: door, side: e.x < x ? -1 : 1, pet: pet)
+        begin(a, Trip(to: to, pet: companion(of: a)))
+        e.perform(.peek) // looks where to go
     }
 
-    private func add(_ d: Door) {
-        d.layers.forEach { layer.addSublayer($0) }; doors.append(d)
-        for s in [-1.0, 1] { emote(d.x + s * 40, 5, 2, perch: d.perch) } // crumbs of earth or snow
+    /// The pet, if it is close enough to come along
+    func companion(of a: Actor) -> PetActor? {
+        pets.first { !$0.gone && owner(of: $0.pet) === a.elf && $0.perch == a.elf.perch && !$0.pet.controlled && $0.pet.height == 0 && abs($0.pet.x - a.elf.x) < 260 }
+    }
+
+    func begin(_ a: Actor, _ t: Trip) {
+        t.pet?.pet.controlled = true
+        a.elf.controlled = true; a.elf.faceTo = nil
+        a.trip = t
+    }
+
+    /// The dragon has wings of its own
+    private func inflate(_ a: Actor, _ t: Trip) {
+        let e = a.elf
+        if e.species != .dragon {
+            let b = Balloons(size: k, count: 3, color: e.species.hashIndex, scale: scale) { [weak self, weak a] in
+                guard let self, let a else { return nil }
+                let h = a.elf.hand(1)
+                return ((a.elf.x + h.x) * self.k, a.lastY + (a.elf.height + h.y) * self.k)
+            }
+            t.balloons = b; balloons.append(b); layer.addSublayer(b.layer)
+        }
+        if let p = t.pet {
+            let b = Balloons(size: k * 0.85, count: 1, color: e.species.hashIndex + 1, scale: scale) { [weak self, weak p] in
+                guard let self, let p else { return nil }
+                return (p.pet.x * self.k, p.lastY + (p.pet.height + 15) * self.k)
+            }
+            t.petBalloon = b; balloons.append(b); layer.addSublayer(b.layer)
+        }
+    }
+
+    /// Where the flight ends at the moment
+    private func target(_ t: Trip) -> Vec {
+        if let to = t.to, let l = ledge(to), bounds(to, near: l.left / k + t.spot) != nil, !isCovered(to, l.left / k + t.spot) {
+            let x = l.left / k + t.spot
+            return Vec(x: x, y: stand(to, x) / k)
+        }
+        if t.to != nil { t.to = nil; t.spot = landing(nil) ?? (ground.minX + ground.maxX) / 2 / k } // the window is gone: back to the Dock
+        return Vec(x: t.spot, y: stand(nil, t.spot) / k)
+    }
+
+    func takeOff(_ a: Actor, _ t: Trip, from: Vec) {
+        let e = a.elf
+        if t.balloons == nil { inflate(a, t) }
+        t.from = from
+        if t.leaving { t.aim = sky(near: e.x) } else {
+            let x = landing(t.to) ?? landing(nil) ?? e.x
+            if landing(t.to) == nil { t.to = nil }
+            t.spot = x - (ledge(t.to)?.left ?? 0) / k; t.chosen = true
+            t.aim = target(t)
+        }
+        t.lasts = max(2.8, min(9, (t.aim - from).length * k / 125 + 1))
+        t.stage = .fly; t.time = 0
+        e.perch = nil; e.ride = Vec(); e.faceTo = nil
+        e.minX = -4000; e.maxX = 9000
+        e.perform(.float)
+        place(a, from)
+        if let p = t.pet { p.perch = nil; p.pet.goal = nil; p.pet.minX = -4000; p.pet.maxX = 9000; float(p, from + Vec(x: p.pet.x - e.x, y: 0), glide: 1) }
+    }
+
+    private func place(_ a: Actor, _ at: Vec) { a.elf.carried(to: at.x, height: at.y - stand(nil, at.x) / k); a.lastY = stand(nil, at.x) }
+    /// The pet hangs beside its owner
+    private func float(_ p: PetActor, _ at: Vec, glide: Double) {
+        let x = mix(p.pet.x, at.x, glide), y = mix(p.lastY / k + p.pet.height, at.y, glide)
+        p.pet.carried(to: x, height: max(0.01, y - stand(nil, x) / k)); p.lastY = stand(nil, x)
+    }
+
+    /// Gentle start, steady in between, gentle arrival
+    private func along(_ u: Double) -> Double {
+        let a = 0.24, b = 0.34, v = 1 / (1 - a / 2 - b / 2)
+        if u < a { return v * u * u / (2 * a) }
+        if u > 1 - b { let r = 1 - u; return 1 - v * r * r / (2 * b) }
+        return v * (u - a / 2)
     }
 
     func endTrip(_ a: Actor, _ t: Trip) {
-        t.from.closing = true; t.exit?.closing = true
-        if let p = t.pet { p.pet.controlled = false; p.pet.goal = nil; p.scale = 1; p.alpha = 1; p.inside = false }
-        a.scale = 1; a.alpha = 1; a.inside = false; a.trip = nil
+        t.balloons?.release(); t.petBalloon?.release()
+        if let p = t.pet { p.pet.controlled = false; p.pet.goal = nil }
+        a.trip = nil
         a.elf.controlled = false; a.elf.faceTo = nil
     }
 
     func updateTrips(_ dt: Double) {
-        func ease(_ t: Double) -> Double { let c = max(0, min(1, t)); return c * c * (3 - 2 * c) }
-        /// Steps inside are only a little smaller; the doorway hides the rest
-        let threshold = 0.84, deep = 0.76
         for a in actors {
             guard let t = a.trip else { continue }
-            let e = a.elf, d = t.from
+            let e = a.elf
             t.time += dt
-            func go(_ s: Trip.Stage) { t.stage = s; t.time = 0 }
             switch t.stage {
-            case .approach: // walks up while the door is still coming out of the ground
-                let beside = min(max(d.x + t.side * 44, e.minX + 28), e.maxX - 28)
-                t.pet?.pet.goal = d.x + t.side * 78
-                if e.goal == nil, t.time > 0.35 {
-                    if abs(e.x - beside) > 5 { e.faceTo = nil; send(e, beside, .walk) } else {
-                        e.faceTo = d.x
-                        if d.isUp { e.perform(.knock); go(.knock) }
-                    }
-                }
-                if t.time > 8 { endTrip(a, t) }
-            case .knock:
-                e.faceTo = d.x
-                if t.time > 0.95 { d.unlocked = true }
-                if d.isOpen { e.faceTo = nil; send(e, d.x, .walk); go(.step) }
-                if t.time > 6 { endTrip(a, t) }
-            case .step:
-                if e.goal == nil { if abs(e.x - d.x) < 6 { go(.enter) } else { send(e, d.x, .walk) } }
-                if t.time > 6 { endTrip(a, t) }
-            case .enter:
-                a.scale = mix(1, threshold, ease(t.time / 0.4))
-                if t.time > 0.4 { a.inside = true; go(.between) }
-            case .between: // further in, making room for the pet; then the door falls shut behind them
-                if a.alpha > 0 { a.scale = mix(threshold, deep, ease(t.time / 0.5)) }
-                if let p = t.pet, !t.petInside {
-                    p.pet.goal = d.x
-                    if abs(p.pet.x - d.x) < 7 || t.time > 2.2 {
-                        t.petTime += dt
-                        p.scale = mix(1, threshold, ease(t.petTime / 0.3))
-                        if t.petTime > 0.3 { t.petInside = true; p.inside = true; t.petTime = 0 }
-                    }
-                    break
-                }
-                guard t.time > 0.35 else { break }
-                d.closing = true
-                guard d.isShut else { break }
-                a.alpha = 0; t.pet?.alpha = 0
-                let to = landing(t.to) == nil ? nil : t.to, x = landing(to)! // the window may be gone by now
-                let out = Door(at: x, perch: to, style: d.style, unlocked: true, weather: weather, scale: scale)
-                add(out); t.exit = out
-                e.perch = to; e.ride = Vec()
-                if let b = bounds(to, near: x) { e.minX = b.0; e.maxX = b.1 }
-                e.place(at: x); e.faceTo = nil; e.perform(.idle)
-                if let p = t.pet { p.perch = to; p.pet.goal = nil; p.pet.minX = e.minX; p.pet.maxX = e.maxX; p.pet.place(at: x) }
-                go(.leave)
-            case .leave:
-                guard let d = t.exit else { break }
-                if !d.isShut { a.alpha = 1; t.pet?.alpha = 1 } // was standing behind the door
-                if !d.isOpen { t.time = 0; a.scale = threshold; t.pet?.scale = deep; break }
-                a.scale = mix(threshold, 1, ease(t.time / 0.45)); a.inside = false
-                if t.time > 0.45 {
-                    a.scale = 1
-                    send(e, e.x + (e.x - e.minX > e.maxX - e.x ? -1 : 1) * 62, .walk)
-                    go(.goodbye)
-                }
-            case .goodbye:
-                if let p = t.pet, !t.petOut {
-                    t.petTime += dt
-                    if t.petTime > 0.45 { p.inside = false; p.scale = mix(deep, 1, ease((t.petTime - 0.45) / 0.35)) }
-                    if t.petTime > 0.8 { t.petOut = true; p.scale = 1; p.pet.controlled = false }
-                    break
-                }
-                if t.time > 0.7 { t.exit?.closing = true }
-                if e.goal == nil || t.time > 5 {
-                    endTrip(a, t)
-                    a.stay = .random(in: 45...100)
-                    if e.perch != nil { e.longForRest() } // have a seat on the edge
-                    e.perform(.wave)
-                }
+            case .ready:
+                t.pet?.pet.goal = e.x + (t.pet.map { $0.pet.x < e.x } == true ? -30 : 30)
+                let pause = t.leaving ? 1.5 : 0.8
+                guard t.time > pause else { break }
+                if t.balloons == nil, e.species != .dragon || (t.pet != nil && t.petBalloon == nil) { inflate(a, t) }
+                if e.action != .hold { e.perform(.hold) }
+                guard t.time > pause + 1.1 else { break }
+                // Hidden behind another window: don't appear out of nowhere in front of it, come from above instead
+                if a.covered {
+                    if t.leaving { endTrip(a, t); remove(a); continue }
+                    a.cover = 0
+                    takeOff(a, t, from: sky(near: e.x))
+                } else { takeOff(a, t, from: Vec(x: e.x, y: stand(e.perch, e.x) / k)) }
+            case .fly:
+                let u = min(1, t.time / t.lasts), s = along(u)
+                if !t.leaving { let g = target(t); t.aim = t.aim + (g - t.aim) * (1 - exp(-5 * dt)); t.aim = mix(t.aim, g, u * u) }
+                // Straight up first, and down onto the spot from above
+                let top = min(ceiling, ground.y + 1200) / k - 84, rise = min(160, (t.aim - t.from).length * 0.45)
+                let c1 = t.from + Vec(x: 0, y: t.from.y > t.aim.y + 250 ? -rise * 0.6 : rise), over = t.leaving ? -rise * 0.5 : max(12, min(70, top - t.aim.y)), c2 = t.aim + Vec(x: 0, y: over)
+                let r = 1 - s, sway = sin(t.time * 1.25) * 7 * sin(u * .pi) + e.gust * 10 * sin(u * .pi)
+                let at = t.from * (r * r * r) + c1 * (3 * r * r * s) + c2 * (3 * r * s * s) + t.aim * (s * s * s) + Vec(x: sway, y: 0)
+                if dt > 0 { e.drift = mix(e.drift, (at.x - e.x) / dt, 1 - exp(-4 * dt)) }
+                place(a, at)
+                if let p = t.pet { float(p, at + Vec(x: p.pet.x < e.x ? -32 : 32, y: 4 * sin(t.time * 1.7) * sin(u * .pi)), glide: u > 0.97 ? 1 : 1 - exp(-7 * dt)) }
+                guard u >= 1 else { break }
+                if t.leaving { endTrip(a, t); remove(a); continue }
+                e.perch = t.to
+                if let b = bounds(t.to, near: at.x) { e.minX = b.0; e.maxX = b.1 }
+                e.touchDown()
+                if let p = t.pet { p.perch = t.to; p.pet.minX = e.minX; p.pet.maxX = e.maxX; p.pet.carried(to: p.pet.x, height: 0) }
+                t.balloons?.release(); t.petBalloon?.release()
+                t.stage = .land; t.time = 0
+            case .land:
+                guard t.time > 0.7 else { break }
+                endTrip(a, t)
+                a.stay = .random(in: 45...100)
+                if e.perch != nil { e.longForRest() } // have a seat on the edge
+                e.perform(.wave)
             }
         }
-        doors.removeAll { d in
-            if let p = d.perch, ledge(p) == nil { d.closing = true } else { d.lastY = stand(d.perch, d.x) }
-            let n = max(1, Int((dt * 120).rounded(.up)))
-            for _ in 0..<n where !d.update(dt / Double(n)) { d.remove(); return true }
-            d.move(to: CGPoint(x: d.x * k, y: (d.lastY ?? 0) - 2), hidden: isCovered(d.perch, d.x))
-            return false
-        }
+        let wind = weather == .wind ? 0.8 : weather == .storm ? 0.4 : 0.05
+        balloons.removeAll { if $0.update(dt, wind: wind) { return false }; $0.layer.removeFromSuperlayer(); return true }
     }
 
     /// Windows are a popular place: somebody is always on the way there or back
@@ -302,9 +327,15 @@ extension Director {
             travel(a.elf, to: visiting && Double.random(in: 0...1) < 0.4 ? openWindow(except: a.elf.perch)?.id : nil)
             return
         }
-        // About half of them, and never two doors at once on the Dock
-        guard visiting, visitors < max(1, min(5, (actors.count + 1) / 2)), !doors.contains(where: { $0.perch == nil }), let l = openWindow() else { return }
-        if let e = awakeFirst().first(where: { !$0.controlled && $0.height == 0 }) { travel(e, to: l.id); visitIn = .random(in: 3...8) }
+        // About half of them, and never more than two in the air
+        guard visiting, visitors < max(1, min(6, (actors.count + 1) / 2)), actors.filter({ $0.trip != nil }).count < 2, let l = openWindow() else { return }
+        // Now and then a friend goes to the same place
+        let friendly = meeting.flatMap { m in ledges.first { $0.id == m && population(m) < capacity($0) } } ?? l
+        if let e = awakeFirst().first(where: { !$0.controlled && $0.height == 0 }) {
+            travel(e, to: friendly.id)
+            meeting = meeting == nil && Double.random(in: 0...1) < 0.35 ? l.id : nil
+            visitIn = meeting != nil ? .random(in: 1...2) : .random(in: 4...11)
+        }
     }
 
     /// From the menu

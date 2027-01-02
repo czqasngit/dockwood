@@ -114,7 +114,7 @@ final class Elf {
         case pant, yawn, scratch, think          // being human
         case shiver, sneeze, wipe, fan, brace, stomp, point // weather
         case water, sniff, blow                  // spring
-        case knock                               // at a door
+        case hold, float                         // filling balloons, flying with them
         case fall                                // the window under their feet is gone
     }
     let species: Species
@@ -128,7 +128,10 @@ final class Elf {
         case .deer: tempo = 1.06
         case .fox: tempo = 1.08
         case .bunny: tempo = 1.12
-        case .elf, .worker: tempo = 1
+        case .ox, .pig, .snake: tempo = 0.88
+        case .horse, .rat, .monkey: tempo = 1.1
+        case .tiger, .dog: tempo = 1.05
+        case .elf, .worker, .goat, .rooster: tempo = 1
         }
     }
     /// Doesn't pick its own actions while the Director is in charge
@@ -198,7 +201,9 @@ final class Elf {
     private(set) var vx = 0.0
     var vy = 0.0, squashV = 0.0
     private(set) var dir = 1.0
-    private var back = 1.0
+    private(set) var back = 1.0
+    /// Sideways speed while floating
+    var drift = 0.0
     var timer = 1.5
     /// Share of the time spent sitting and relaxing
     static let restShare = 0.6
@@ -215,7 +220,7 @@ final class Elf {
     private var started = false
 
     /// Large movements that need a full redraw rate
-    var isLively: Bool { airborne || abs(vx) > 3 || [.jump, .fall, .stretch, .throwBall, .hit, .dance, .cheer, .duck, .wave, .shake, .highFive, .hug, .bow, .petting, .pat, .slip, .trip, .wobble, .dust, .lend, .shiver, .sneeze, .wipe, .fan, .stomp, .pant, .water, .blow, .knock].contains(action) || abs(squash) > 0.02 || ride.length > 20 || poseV.sit.magnitude > 0.3 || poseV.yaw.magnitude > 0.8 }
+    var isLively: Bool { airborne || abs(vx) > 3 || [.jump, .fall, .stretch, .throwBall, .hit, .dance, .cheer, .duck, .wave, .shake, .highFive, .hug, .bow, .petting, .pat, .slip, .trip, .wobble, .dust, .lend, .shiver, .sneeze, .wipe, .fan, .stomp, .pant, .water, .blow, .hold, .float].contains(action) || abs(squash) > 0.02 || ride.length > 20 || poseV.sit.magnitude > 0.3 || poseV.yaw.magnitude > 0.8 }
 
     func place(at x: Double) { self.x = x; started = false; vx = 0; ax = 0 }
 
@@ -233,6 +238,14 @@ final class Elf {
         perform(.fall)
         height = max(h, 0.1); airborne = true; vy = 20; opensAt = h < 190 ? 0.12 : 0.42
     }
+    /// Position while hanging on balloons
+    func carried(to x: Double, height h: Double) { self.x = x; height = h; vx = 0 }
+    func touchDown() {
+        height = 0; landed = 0.15; squashV = -2; drift = 0
+        onStep?(x - 4); onStep?(x + 4); onLand?()
+        perform(.idle)
+    }
+
     /// The parachute is out
     var isGliding: Bool { action == .fall && airborne && actionTime > opensAt }
 
@@ -299,7 +312,7 @@ final class Elf {
         case .water: timer = 4
         case .sniff: timer = 3
         case .blow: timer = 3.2
-        case .knock: timer = 1.5
+        case .hold, .float: timer = 60
         }
     }
 
@@ -319,7 +332,7 @@ final class Elf {
                 goal = s
                 return
             }
-            let sleepy = species == .bear || weather == .starry ? 0.5 : 0.2
+            let sleepy = [.bear, .pig].contains(species) || weather == .starry ? 0.5 : 0.2
             let extra = Double.random(in: 2...8)
             perform(!weather.isWet && Double.random(in: 0...1) < sleepy ? .nap : .sit)
             timer = min(80, (tired + extra) / (1 - Self.restShare))
@@ -335,7 +348,13 @@ final class Elf {
         case .deer: options += [(.run, 24), (.jump, 8)]
         case .mushroom: options.append((.dance, 22))
         case .dragon: options.append((.jump, 26))
-        case .elf, .frost, .fox, .bear, .worker: break // the bear naps more, see above
+        case .horse, .tiger: options.append((.run, 22))
+        case .monkey: options += [(.jump, 18), (.scratch, 12)]
+        case .goat: options.append((.jump, 14))
+        case .rooster: options.append((.stretch, 10))
+        case .dog: options += [(.run, 12), (.wave, 10)]
+        case .rat: options.append((.peek, 14))
+        case .elf, .frost, .fox, .bear, .worker, .ox, .snake, .pig: break // the bear and the pig nap more, see above
         }
         if weather.hasCatch { options.append((.reach, 12)) }
         if [.blossom, .sunny, .spring].contains(weather) { options += [(.dance, 8), (.jump, 6)] }
@@ -364,7 +383,7 @@ final class Elf {
         var targetV = 0.0
         gripTo = [nil, nil]
         t.umbrella = weather.isWet || sharesUmbrella ? 1 : 0
-        t.lamp = outfit.lantern && ![.shake, .highFive, .hug, .petting, .pat, .nap, .dance, .cheer, .fall].contains(action) ? 1 : 0
+        t.lamp = outfit.lantern && ![.shake, .highFive, .hug, .petting, .pat, .nap, .dance, .cheer, .fall, .hold, .float].contains(action) ? 1 : 0
         t.shade = [.wave, .shake, .highFive, .hug, .bow, .yawn, .wipe, .nap, .sneeze].contains(action) || talking ? 0 : 1
         t.scarf = weather == .snow || weather == .wind || weather == .fog ? 1 : 0
         breeze = mix(breeze, gust, 1 - exp(-3 * dt))
@@ -462,7 +481,7 @@ final class Elf {
                 t.cheer = 1; t.air = 0.3; t.happy = actionTime > opensAt + 0.7 && height > 60 ? 1 : 0; t.mouth = 0.4
                 t.lean = sin(actionTime * 2.1) * 0.15 + max(-0.1, min(0.1, vx * 0.0012)); t.yaw = sin(time * 0.95) * 0.4; t.pitch = -0.3
             } else { t.air = 1; t.flinch = 1; t.mouth = 0.9; t.yaw = 0.4 * dir; t.lean = sin(time * 9) * 0.14; t.pitch = -0.5 }
-        case .slip, .trip, .wobble, .dust, .lend, .pant, .yawn, .scratch, .think, .shiver, .sneeze, .wipe, .fan, .brace, .stomp, .point, .water, .sniff, .blow, .knock: move(&t, &targetV, dt)
+        case .slip, .trip, .wobble, .dust, .lend, .pant, .yawn, .scratch, .think, .shiver, .sneeze, .wipe, .fan, .brace, .stomp, .point, .water, .sniff, .blow, .hold, .float: move(&t, &targetV, dt)
         case .bow:
             let down = sin(min(1, actionTime / 1.2) * .pi)
             t.yaw = 0.7 * dir; t.lean = 0.5 * down * dir; t.pitch = -0.6 * down; t.headTilt = 0.25 * down * dir; t.happy = down > 0.4 ? 1 : 0
@@ -485,7 +504,7 @@ final class Elf {
 
         // On a window that is being moved: hold on and enjoy the ride
         shock = mix(shock, min(1, ride.length / 520), 1 - exp(-(ride.length > 60 ? 12 : 3) * dt))
-        if shock > 0.05, action != .fall {
+        if shock > 0.05, action != .fall, action != .float {
             targetV *= 1 - shock
             t.lean -= max(-0.28, min(0.28, ride.x / 2200)); t.mouth = max(t.mouth, shock * 0.8); t.cheer = max(t.cheer, shock * 0.9); t.eyeOpen = 1
             if action == .nap, shock > 0.4 { perform(.sit) }
@@ -524,7 +543,7 @@ final class Elf {
         if blink > 0 { blink -= dt; t.eyeOpen = 0 }
 
         // -- Horizontal motion, turning around at the edges
-        if action != .fall {
+        if action != .fall, action != .float {
             if x > maxX - 24 { dir = -1; targetV = min(targetV, 0) }
             if x < minX + 24 { dir = 1; targetV = max(targetV, 0) }
         }
@@ -543,7 +562,7 @@ final class Elf {
             ax = mix(ax, max(-most, min(most, (targetV - vx) * 7)), 1 - exp(-20 * dt))
             vx += ax * dt
         }
-        x = action == .fall ? x + vx * dt : min(max(x + vx * dt, minX + 8), maxX - 8)
+        x = action == .fall ? x + vx * dt : action == .float ? x : min(max(x + vx * dt, minX + 8), maxX - 8)
         // Lean into acceleration, lean back when braking
         t.lean += max(-0.16, min(0.16, ax * 0.0007))
         if landed > 0 { landed -= dt; t.crouch = max(t.crouch, 0.9) }
@@ -637,6 +656,20 @@ final class Elf {
             let s = sin(time * 1.9) * 0.2
             return (hip + Vec(x: -back * 7, y: 0), [Vec(x: -back * 0.97, y: -0.15), Vec(x: -back * 0.9, y: 0.25 + s), Vec(x: -back * mix(0.45, 0.85, blow), y: mix(0.85, 0.4, blow) + s)])
         }
+        func tail(_ a: (Double, Double), _ b: (Double, Double), _ c: (Double, Double), y: Double = 1) -> (Vec, [Vec]) {
+            (hip + Vec(x: -back * 7, y: y), [a, b, c].map { Vec(x: -back * $0.0, y: $0.1) })
+        }
+        let w = sin(time * 2) * 0.16
+        switch species {
+        case .rat: return tail((0.97, -0.25), (0.95, 0.15 + w), (mix(0.45, 0.85, blow), 0.85 + w))
+        case .ox: return tail((0.95, 0.2), (mix(0.55, 0.9, blow), mix(-0.75, -0.2, blow) + w), (mix(0.2, 0.85, blow) + w, mix(-0.95, -0.3, blow)))
+        case .horse: return tail((0.9, 0.5), (mix(0.7, 0.95, blow), mix(-0.5, 0.05, blow) + w * 0.5), (mix(0.25, 0.95, blow) + w, mix(-0.95, -0.2, blow)), y: 3)
+        case .tiger: return tail((0.97, -0.1), (0.85, 0.45 + w), (mix(0.1, 0.7, blow) + w, 0.95))
+        case .monkey: return tail((0.97, 0.05), (0.7, 0.7 + w), (0.1 + w, 1))
+        case .dog: let q = sin(time * (action == .wave || pose.happy > 0.5 ? 17 : 6)) * 0.35; return tail((0.75, 0.65), (0.25 + q, 0.95), (-0.5 + q, 0.7), y: 3)
+        case .snake: return (Vec(x: hip.x - back * 7, y: 3.2), [Vec(x: -back, y: -0.05), Vec(x: -back, y: -0.05 + w * 0.4), Vec(x: -back * 0.8, y: 0.45 + w * 1.5)])
+        default: break
+        }
         let s = side(i), b = -back * blow
         if species == .bunny { // long ears; one tip flops over
             let droop = pose.sad * 0.9
@@ -664,7 +697,7 @@ final class Elf {
     }
 
     /// Dragon wings: slow breathing at rest, quick beats in the air or when excited
-    var wingBeat: Double { airborne ? sin(time * 24) : action == .cheer || action == .dance ? sin(time * 14) * 0.7 : -0.25 + sin(time * 2) * 0.15 + pose.run * sin(time * 12) * 0.4 }
+    var wingBeat: Double { airborne || action == .float ? sin(time * 24) : action == .cheer || action == .dance ? sin(time * 14) * 0.7 : -0.25 + sin(time * 2) * 0.15 + pose.run * sin(time * 12) * 0.4 }
 
     // MARK: Skeleton
 

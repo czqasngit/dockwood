@@ -121,11 +121,20 @@ enum Settings {
         }
         set { d.set(newValue.map(\.rawValue), forKey: "pets") }
     }
+    /// Everybody is invited unless the user says otherwise, so new characters turn up by themselves
     static var cast: [Species] {
         get {
-            guard let names = d.stringArray(forKey: "cast") else { return Species.residents }
-            return Species.residents.filter { names.contains($0.rawValue) }
+            var out = d.stringArray(forKey: "uninvited") ?? []
+            if d.object(forKey: "uninvited") == nil, let old = d.stringArray(forKey: "cast") { // before there was a zodiac
+                out = ["elf", "frost", "fox", "penguin", "bunny", "bear", "deer", "mushroom", "dragon"].filter { !old.contains($0) }
+            }
+            return Species.residents.filter { !out.contains($0.rawValue) }
         }
-        set { d.set(newValue.map(\.rawValue), forKey: "cast") }
+        set { d.set(Species.residents.filter { !newValue.contains($0) }.map(\.rawValue), forKey: "uninvited") }
+    }
+    /// How many are here at the same time; 0: as many as suit the Dock
+    static var crowd: Int {
+        get { max(0, d.integer(forKey: "crowd")) }
+        set { d.set(newValue, forKey: "crowd") }
     }
 }

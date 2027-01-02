@@ -10,9 +10,9 @@ final class Director {
     final class Actor {
         let elf: Elf, renderer: ElfRenderer, layer = CALayer(), shadow = CALayer()
         var sinceDraw = 1.0, drawn: [Double] = []
-        var trip: Trip?, scale = 1.0, alpha = 1.0
-        /// Behind the stones of a door frame
-        var inside = false
+        var trip: Trip?
+        /// When they came
+        var since = 0.0
         var lastY = 0.0, shaken = 0.0, stay = 60.0
         /// How far the windows in front hide them, 0...1
         var cover = 0.0, covered = false
@@ -23,14 +23,19 @@ final class Director {
     final class PetActor {
         let pet: Pet, renderer: PetRenderer, layer = CALayer(), shadow = CALayer()
         var sinceDraw = 1.0, drawn: [Double] = []
-        var perch: Int?, inside = false, scale = 1.0, alpha = 1.0, lastY = 0.0, cover = 0.0, covered = false
+        var perch: Int?, lastY = 0.0, cover = 0.0, covered = false
+        /// Its owner has left without it: fades out
+        var gone = false, alpha = 1.0
         init(_ k: PetKind, scale: Double) { pet = Pet(k); renderer = PetRenderer(pixelsPerUnit: scale * Elf.scale, kind: k) }
     }
     var pets: [PetActor] = []
 
     // Visits to windows, see Visits.swift
     var ledges: [Ledge] = []
-    var doors: [Door] = [], known = Set<Int>()
+    var balloons: [Balloons] = [], known = Set<Int>(), meeting: Int?
+    // Who is around, see Crowd.swift
+    var guests: [Species] = [], wantedPets: [PetKind] = [], crowdChoice = 0, managed = false, settled = false
+    var crowdIn = 1.0, swapIn = 75.0, lastSeen: [Species: Double] = [:]
     var chutes: [Parachute] = []
     /// Windows that just disappeared from under someone, and for how long
     var lost: [Int: Double] = [:]
@@ -147,34 +152,40 @@ final class Director {
         for a in actors where !cast.contains(a.elf.species) { if let t = a.trip { endTrip(a, t) }; a.layer.removeFromSuperlayer(); a.shadow.removeFromSuperlayer() }
         actors = cast.enumerated().map { i, s in
             if let old = actors.first(where: { $0.elf.species == s }) { return old }
-            let a = Actor(s, scale: scale)
-            a.layer.contentsScale = scale
-            a.layer.anchorPoint = CGPoint(x: ElfRenderer.origin.x / ElfRenderer.size.width, y: ElfRenderer.origin.y / ElfRenderer.size.height)
-            a.layer.bounds = CGRect(x: 0, y: 0, width: ElfRenderer.size.width * k, height: ElfRenderer.size.height * k)
-            a.shadow.contents = shadowImage
-            a.shadow.bounds = CGRect(x: 0, y: 0, width: 36, height: 8)
-            layer.addSublayer(a.shadow); layer.addSublayer(a.layer)
-            a.elf.weather = weather
-            limit(a.elf)
+            let a = makeActor(s)
             a.elf.place(at: mix(a.elf.minX + 40, a.elf.maxX - 40, (Double(i) + 0.5) / Double(cast.count)))
-            a.elf.findSeat = { [unowned self, unowned e = a.elf] in seat(for: e) }
-            a.elf.onStep = { [unowned self, unowned e = a.elf] x in
-                if let p = e.perch { onLedgeStep(p, x * k) } else { onStep(x * k) }
-            }
-            a.elf.onLand = { [unowned self, unowned e = a.elf] in burst(e.x, 2, 8) }
-            a.elf.onEvent = { [unowned self, unowned e = a.elf] in happened($0, to: e) }
             return a
         }
     }
 
+    func makeActor(_ s: Species) -> Actor {
+        let a = Actor(s, scale: scale)
+        a.layer.contentsScale = scale
+        a.layer.anchorPoint = CGPoint(x: ElfRenderer.origin.x / ElfRenderer.size.width, y: ElfRenderer.origin.y / ElfRenderer.size.height)
+        a.layer.bounds = CGRect(x: 0, y: 0, width: ElfRenderer.size.width * k, height: ElfRenderer.size.height * k)
+        a.shadow.contents = shadowImage
+        a.shadow.bounds = CGRect(x: 0, y: 0, width: 36, height: 8)
+        layer.addSublayer(a.shadow); layer.addSublayer(a.layer)
+        a.elf.weather = weather
+        limit(a.elf)
+        a.elf.findSeat = { [unowned self, unowned e = a.elf] in seat(for: e) }
+        a.elf.onStep = { [unowned self, unowned e = a.elf] x in
+            if let p = e.perch { onLedgeStep(p, x * k) } else { onStep(x * k) }
+        }
+        a.elf.onLand = { [unowned self, unowned e = a.elf] in burst(e.x, 2, 8) }
+        a.elf.onEvent = { [unowned self, unowned e = a.elf] in happened($0, to: e) }
+        return a
+    }
+
     /// Pets only appear when their owner is present
     func setPets(_ wanted: [PetKind]) {
+        wantedPets = wanted
         let kinds = wanted.filter { k in actors.contains { $0.elf.species == k.owner } }
-        guard pets.map(\.pet.kind) != kinds else { return }
+        guard pets.filter({ !$0.gone }).map(\.pet.kind) != kinds else { return }
         if case .care = activity { cancelActivity() }
-        for p in pets where !kinds.contains(p.pet.kind) { p.layer.removeFromSuperlayer(); p.shadow.removeFromSuperlayer() }
-        pets = kinds.map { kind in
-            if let old = pets.first(where: { $0.pet.kind == kind }) { return old }
+        for p in pets where !kinds.contains(p.pet.kind) { p.gone = true; p.pet.controlled = false }
+        pets = pets.filter(\.gone) + kinds.map { kind in
+            if let old = pets.first(where: { !$0.gone && $0.pet.kind == kind }) { return old }
             let p = PetActor(kind, scale: scale), z = PetRenderer.size, o = PetRenderer.origin
             p.layer.contentsScale = scale
             p.layer.anchorPoint = CGPoint(x: o.x / z.width, y: o.y / z.height)
@@ -193,7 +204,14 @@ final class Director {
     func limit(_ p: Pet) { p.minX = (ground.minX + 14) / k; p.maxX = (ground.maxX - 14) / k }
 
     func updatePets(_ dt: Double) {
-        for a in pets {
+        for a in pets where a.gone {
+            if a.pet.height > 0 { a.alpha = 0 } // floated off the screen
+            a.alpha -= dt / 0.5
+            a.layer.opacity = Float(max(0, a.alpha) * (1 - a.cover)); a.shadow.opacity = a.layer.opacity
+            if a.alpha <= 0 { a.layer.removeFromSuperlayer(); a.shadow.removeFromSuperlayer() }
+        }
+        pets.removeAll { $0.gone && $0.alpha <= 0 }
+        for a in pets where !a.gone {
             guard let o = owner(of: a.pet) else { continue }
             let p = a.pet, near = a.perch == o.perch && o.action != .fall // otherwise wait where it is
             p.prey = lastCursor.map { Vec(x: $0.x / k, y: ($0.y - stand(a.perch, p.x)) / k) }
@@ -208,11 +226,11 @@ final class Director {
             }
             let y = stand(a.perch, p.x), sq = max(-0.2, min(0.2, p.squash)), s = max(0.4, 1 - p.height / 50)
             a.lastY = y
-            a.layer.position = CGPoint(x: p.x * k, y: y + p.height * k + (1 - a.scale) * 45)
-            a.layer.setAffineTransform(CGAffineTransform(scaleX: (1 - sq * 0.6) * a.scale, y: (1 + sq) * a.scale))
-            let seen = a.alpha * (1 - a.cover)
+            a.layer.position = CGPoint(x: p.x * k, y: y + p.height * k)
+            a.layer.setAffineTransform(CGAffineTransform(scaleX: 1 - sq * 0.6, y: 1 + sq))
+            let seen = 1 - a.cover
             a.layer.opacity = Float(seen); a.shadow.opacity = Float(p.height > 120 ? 0 : seen)
-            a.layer.zPosition = a.inside ? 3.2 : p.height > 120 ? 16 : 5
+            a.layer.zPosition = p.height > 120 || p.hanging ? 16 : 5
             a.shadow.position = CGPoint(x: p.x * k, y: y)
             a.shadow.setAffineTransform(CGAffineTransform(scaleX: s, y: s))
         }
@@ -229,7 +247,7 @@ final class Director {
     }
 
     var umbrellas: [(x: Double, y: Double, half: Double)] {
-        actors.filter { $0.elf.pose.umbrella > 0.6 && $0.alpha > 0.5 && $0.cover < 0.5 }.map {
+        actors.filter { $0.elf.pose.umbrella > 0.6 && $0.cover < 0.5 }.map {
             let e = $0.elf, c = e.canopy
             return (x: (e.x + c.x) * k, y: stand(e.perch, e.x) + (e.height + c.y + 11) * k, half: 31 * k)
         }
@@ -273,6 +291,7 @@ final class Director {
         lastCursor = cursor
         holdOn(dt)
         direct(dt)
+        updateCrowd(dt)
         planVisits(dt)
         updateTrips(dt)
         updateChats(dt)
@@ -291,20 +310,20 @@ final class Director {
             let crowd = actors.count > 5
             let interval = e.isLively ? 0.032 : e.action == .nap && e.pose.sit > 0.95 ? 0.13 : e.action == .sit && e.pose.sit > 0.95 ? (crowd ? 0.085 : 0.06) : crowd ? 0.06 : 0.045
             a.sinceDraw += dt
-            if a.sinceDraw > interval, budget > 0, a.alpha > 0, a.cover < 1 {
+            if a.sinceDraw > interval, budget > 0, a.cover < 1 {
                 a.sinceDraw = 0
                 let now = e.visible(k * scale)
                 if changed(now, a.drawn) { a.drawn = now; drawsElf += 1; budget -= 1; a.layer.contents = a.renderer.render(e) }
             }
             let y = stand(e.perch, e.x), sq = max(-0.22, min(0.22, e.squash))
             a.lastY = y
-            a.layer.position = CGPoint(x: e.x * k, y: y + e.height * k + (1 - a.scale) * 60)
-            a.layer.setAffineTransform(CGAffineTransform(scaleX: (1 - sq * 0.6) * a.scale, y: (1 + sq) * a.scale))
-            a.layer.opacity = Float(a.alpha * (1 - a.cover))
-            a.layer.zPosition = a.inside ? 3 : (e.action == .fall ? 16 : e.pose.sit > 0.5 || e.isDown ? 12 : e.controlled ? 6 : 4) + Double(i) * 0.1 // legs hang in front of the snow when seated
+            a.layer.position = CGPoint(x: e.x * k, y: y + e.height * k)
+            a.layer.setAffineTransform(CGAffineTransform(scaleX: 1 - sq * 0.6, y: 1 + sq))
+            a.layer.opacity = Float(1 - a.cover)
+            a.layer.zPosition = (e.action == .fall || e.action == .float ? 16 : e.pose.sit > 0.5 || e.isDown ? 12 : e.controlled ? 6 : 4) + Double(i) * 0.1 // legs hang in front of the snow when seated
             let s = max(0.35, 1 - e.height / 60)
             a.shadow.position = CGPoint(x: e.x * k, y: y)
-            a.shadow.opacity = Float(e.height > 120 ? 0 : s * (1 - e.pose.sit * 0.5) * a.alpha * a.scale * (1 - a.cover))
+            a.shadow.opacity = Float(e.height > 120 ? 0 : s * (1 - e.pose.sit * 0.5) * (1 - a.cover))
             a.shadow.setAffineTransform(CGAffineTransform(scaleX: s, y: s))
             a.shadow.zPosition = 1
         }

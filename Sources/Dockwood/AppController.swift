@@ -171,8 +171,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         scene.density = Settings.density
         surface.depth = Settings.snowDepth.scale
         surface.trees = Settings.trees; windowLedges.trees = Settings.trees
-        director.setCast(Settings.cast)
         director.setPets(Settings.pets)
+        director.invite(Settings.cast, choice: Settings.crowd)
         director.weather = weather
         director.workerVisits = Settings.workerVisits
         weatherWindow.level = Settings.inFront
@@ -417,14 +417,27 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 for d in SnowDepth.allCases { setting(d.title, Settings.snowDepth, d, to: s) { Settings.snowDepth = $0 } }
             }
         }
-        submenu(cast.isEmpty ? "Characters: None" : "Characters: \(cast.count)", icon: "figure.2", to: m) { s in
-            for c in Species.residents {
-                let on = cast.contains(c)
-                add(c.title, on, to: s) { [unowned self] in Settings.cast = on ? cast.filter { $0 != c } : cast + [c]; apply() }
+        let crowd = Settings.crowd, size = min(cast.count, director.crowdSize(crowd))
+        submenu(cast.isEmpty ? "Characters: None" : "Characters: \(size) at a Time", icon: "figure.2", to: m) { s in
+            header("On Screen at a Time", in: s)
+            for n in Director.crowdChoices {
+                let title = n == 0 ? "Automatic (\(director.crowdSize(0)))" : n == Director.everyoneComes ? "Everyone (Uses More Energy)" : "\(n)"
+                setting(title, crowd, n, to: s) { Settings.crowd = $0 }
             }
-            s.addItem(.separator())
-            if cast.count < Species.residents.count { add("Invite Everyone", to: s) { [unowned self] in Settings.cast = Species.residents; apply() } }
-            if cast.count > 3 { add("Just Three (Saves Energy)", to: s) { [unowned self] in Settings.cast = Array(cast.shuffled().prefix(3)); apply() } }
+            header("Who May Come", in: s)
+            func group(_ title: String, _ list: [Species]) {
+                submenu("\(title): \(list.filter(cast.contains).count) of \(list.count)", to: s) { g in
+                    add("Invite All", to: g) { [unowned self] in Settings.cast = cast + list; apply() }
+                    add("Invite None", to: g) { [unowned self] in Settings.cast = cast.filter { !list.contains($0) }; apply() }
+                    g.addItem(.separator())
+                    for c in list {
+                        let on = cast.contains(c)
+                        add(c.title, on, to: g) { [unowned self] in Settings.cast = on ? cast.filter { $0 != c } : cast + [c]; apply() }
+                    }
+                }
+            }
+            group("Forest Friends", Species.residents.filter { !Species.zodiac.contains($0) })
+            group("Chinese Zodiac", Species.zodiac)
             header("Pets", in: s)
             for p in PetKind.allCases {
                 let on = pets.contains(p)

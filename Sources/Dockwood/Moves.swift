@@ -200,10 +200,17 @@ extension Elf {
             else if a < 2.1 { t.lean = 0.16 * dir; t.mouth = 0.28; t.pitch = 0.1; t.eyeOpen = 0.8 }
             else { t.pitch = 0.8; t.happy = a > 2.5 ? 1 : 0; t.mouth = 0.4; t.gaze = 0.3 * dir } // and follows them with the eyes
             if once(1.4, dt) || once(1.75, dt) { onEvent?(.seeds) }
-        case .knock: // three raps on the wood, then an ear to it
-            let d: Double = (faceTo ?? x + dir) >= x ? 1 : -1, rap = a > 0.25 && a < 0.95 ? max(0, sin((a - 0.25) / 0.7 * 3 * 2 * .pi)) : 0
-            t.yaw = 0.8 * d; t.gaze = 0.2 * d; t.lean = (a < 0.95 ? 0.08 + 0.05 * rap : 0.12) * d; t.headTilt = a > 0.95 ? 0.1 * d : 0; t.mouth = 0.1
-            if a < 1.05 { hold(frontArm, shoulder(frontArm) + Vec(x: d * (9 + 4 * rap), y: 4)) }
+        case .hold: // the strings in one hand, looking up as the balloons fill and begin to pull
+            let u = ease(actionTime, 0.1, 1)
+            t.umbrella = 0; t.pitch = 0.7; t.yaw = 0.15 * dir; t.happy = actionTime > 0.6 ? 1 : 0; t.mouth = 0.4
+            hold(1, shoulder(1) + Vec(x: 14, y: 5 + 5 * u)) // beside the head, not across the face
+            t.lean = 0.05 * u * sin(actionTime * 5)
+        case .float: // hanging by one arm, the legs dangle and trail behind a little
+            t.umbrella = 0; t.air = 0.35; t.pitch = 0.1 + 0.3 * sin(time * 0.7); t.yaw = max(-0.55, min(0.55, drift * 0.01)) + 0.25 * sin(time * 0.8)
+            t.lean = max(-0.2, min(0.2, drift * 0.0022)) + sin(actionTime * 1.9) * 0.06
+            t.happy = sin(time * 0.9) > -0.2 ? 1 : 0; t.mouth = 0.45; t.headTilt += 0.06 * sin(time * 1.3)
+            if species != .dragon { hold(1, shoulder(1) + Vec(x: 13, y: 11)) }
+            if sin(time * 0.8 + 1) > 0.45 { hold(0, shoulder(0) + Vec(x: -11 + sin(time * 11) * 2.4, y: 8)) } // waves to those below
         case .lend: // reaches down to somebody
             t.yaw = 0.7 * dir; t.crouch = 0.9 * (1 - ease(a, 0.9, 1.5)); t.lean = 0.24 * dir * (1 - ease(a, 0.9, 1.5)); t.pitch = -0.4; t.happy = a > 1.2 ? 1 : 0; t.mouth = 0.3
             hold(frontArm, shoulder(frontArm) + Vec(x: dir * 13, y: mix(-7, 0, ease(a, 0.9, 1.5))))
